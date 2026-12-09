@@ -1,0 +1,6 @@
+{
+  "name": "Kitchen Bird",
+  "description": "An Angry Birds-style English vocabulary game for elementary students to learn bowl, plate, glass, cup, and bottle through listening, slingshot play, and read-aloud review.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
