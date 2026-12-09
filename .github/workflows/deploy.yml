@@ -1,0 +1,84 @@
+name: Deploy Vite app to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: Build with Vite
+        run: npm run build -- --base=/Bowl/
+
+      - name: Fix root-relative src/assets paths
+        run: |
+          node --input-type=module << 'EOF'
+          import fs from 'node:fs';
+          import path from 'node:path';
+
+          const base = '/Bowl';
+          const distDir = path.resolve('dist');
+          const exts = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg']);
+          const pattern = /(['"`(\s=])\/src\/assets(?=[/'"`)\s?#]|$)/g;
+
+          function walk(dir) {
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+              const fullPath = path.join(dir, entry.name);
+              if (entry.isDirectory()) {
+                walk(fullPath);
+              } else if (exts.has(path.extname(entry.name))) {
+                const content = fs.readFileSync(fullPath, 'utf8');
+                const updated = content.replace(pattern, `$1${base}/src/assets`);
+                if (updated !== content) {
+                  fs.writeFileSync(fullPath, updated, 'utf8');
+                  console.log(`Updated asset paths in: ${fullPath}`);
+                }
+              }
+            }
+          }
+
+          if (fs.existsSync(distDir)) {
+            walk(distDir);
+          }
+          EOF
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ./dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
